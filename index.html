@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Adaptador de Exámenes · iLERNA (Arial 20pt / Accesibilidad +)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+<!-- PDF.js (Mozilla) para leer PDFs, recortar imágenes y renderizar la previsualización real -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<!-- jsPDF para generar el PDF adaptado con fuentes TTF Unicode (Arial / Atkinson Hyperlegible / Times) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<!-- Pyodide (Python en WebAssembly) — sin servidor externo -->
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js"></script>
+<style>
+:root{
+  --blue:#49B9CE;
+  --blue-deep:#2F98AD;
+  --blue-box:#E8F7FA;
+  --purple:#8A7AAF;
+  --purple-box:#F0EDF5;
+  --ink:#333333;
+  --body:#555555;
+  --small:#777777;
+  --line:#E5E5E5;
+  --bg:#F7F7F7;
+  --card:#FFFFFF;
+  --crit:#C9473F;
+  --ok:#2E7D4F;
+  --warn:#8A5A00;
+  --f:'Montserrat','Segoe UI',Arial,sans-serif;
+  --mono:Consolas,'Courier New',monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--body);font:14px/1.55 var(--f);min-height:100vh;display:flex;flex-direction:column}
+
+header{position:sticky;top:0;z-index:10;background:#FFFFFF;border-bottom:3px solid var(--blue);padding:12px 20px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.logo{height:24px;width:auto;flex:none}
+.tit{display:flex;flex-direction:column;border-left:1px solid var(--line);padding-left:16px}
+header b{color:var(--ink);font-size:16px;letter-spacing:.02em}
+header span{color:var(--small);font-size:12.5px}
+.badge-estado{margin-left:auto;background:var(--blue-box);color:var(--blue-deep);font-weight:700;padding:4px 12px;border-radius:12px;font-size:12px;display:inline-flex;align-items:center;gap:6px}
+.badge-estado.cargando{background:#FFF6E5;color:var(--warn)}
+.badge-estado.ok{background:#EAF6EC;color:var(--ok)}
+.badge-estado.err{background:#FDECEA;color:var(--crit)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
+.badge-estado.cargando .dot{animation:pulse 1.1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+.app{display:grid;grid-template-columns:330px minmax(0,1fr);gap:18px;padding:20px;max-width:1420px;width:100%;margin:0 auto;flex:1}
+@media (max-width:960px){.app{grid-template-columns:1fr}}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:16px}
+aside .card{border-top:3px solid var(--purple)}
+main .card{border-top:3px solid var(--blue)}
+h2{font-size:13px;color:var(--ink);margin:0 0 10px;text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:8px}
+h2 .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--blue);color:#FFFFFF;font-size:12px;font-weight:700;flex:none}
+aside h2 .n{background:var(--purple)}
+h3{font-size:13px;color:var(--purple);margin:14px 0 6px}
+.muted{color:var(--small);font-size:12.5px}
+
+.campo{display:flex;flex-direction:column;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.campo:first-of-type{margin-top:4px;padding-top:0;border-top:0}
+.campo-label{font-size:11.5px;font-weight:700;color:var(--small);text-transform:uppercase;letter-spacing:.04em}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=number],select{font:600 13.5px var(--f);border:1px solid var(--line);border-radius:6px;padding:7px 10px;color:var(--ink);background:#FFFFFF}
+input[type=number]{width:86px}
+input[type=number]:focus,select:focus{outline:2px solid var(--blue);border-color:var(--blue)}
+
+.check-box{display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:#FAFAFA;cursor:pointer;font-size:12.5px;color:var(--ink);line-height:1.4;transition:border-color .15s,background .15s}
+.check-box:hover{border-color:var(--blue);background:#FFFFFF}
+.check-box input[type=checkbox]{margin-top:2px;width:16px;height:16px;accent-color:var(--blue);cursor:pointer;flex:none}
+.check-box.acceso{background:var(--purple-box);border-color:#D5CCE6}
+.check-box.acceso:hover{border-color:var(--purple)}
+.check-box.acceso input[type=checkbox]{accent-color:var(--purple)}
+.check-box small{display:block;color:var(--small);font-size:11.5px;margin-top:2px}
+
+.reglas{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-direction:column;gap:6px}
+.reglas li{display:flex;gap:7px;align-items:flex-start;font-size:12px;color:var(--body);line-height:1.4}
+.reglas li .chk{color:var(--ok);font-weight:700;flex:none}
+.reglas code{background:#F0F0F0;padding:1px 4px;border-radius:3px;font-family:var(--mono);font-size:11.5px}
+
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border:2px dashed var(--blue);border-radius:10px;background:var(--blue-box);padding:28px 20px;text-align:center;color:var(--blue-deep);transition:background .15s,border-color .15s}
+.drop.over{background:#D3F0F6;border-color:var(--blue-deep)}
+.drop .ico{width:46px;height:46px;border-radius:12px;background:#FFFFFF;color:var(--blue-deep);display:grid;place-items:center;border:1px solid #BFE6EE}
+.drop strong{font-size:15px;color:var(--ink)}
+.drop p{margin:0;font-size:13px;color:var(--body);max-width:540px}
+
+button,.btn{font:700 13px var(--f);border-radius:6px;padding:8px 14px;border:1px solid var(--line);background:#FFFFFF;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;transition:background .15s,border-color .15s}
+button:hover,.btn:hover{background:#F5F5F5}
+button.primary,.btn.primary{background:var(--blue);border-color:var(--blue);color:#FFFFFF}
+button.primary:hover,.btn.primary:hover{background:var(--blue-deep);border-color:var(--blue-deep)}
+button.purple,.btn.purple{background:var(--purple);border-color:var(--purple);color:#FFFFFF}
+button.purple:hover,.btn.purple:hover{background:#736299;border-color:#736299}
+button.ok{background:var(--ok);border-color:var(--ok);color:#FFFFFF}
+button.ok:hover{background:#23613D;border-color:#23613D}
+button.danger{color:var(--crit);border-color:#F1B0AA}
+button.danger:hover{background:#FDECEA}
+button:disabled{opacity:.5;cursor:default}
+
+.progreso{background:var(--purple-box);border-left:4px solid var(--purple);border-radius:0 6px 6px 0;padding:10px 14px;font-size:13px;color:var(--ink);display:flex;align-items:center;gap:10px;margin-top:12px}
+.spinner{width:16px;height:16px;border:2.5px solid #C5B9D8;border-top-color:var(--purple);border-radius:50%;animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.batch-bar{background:var(--blue-box);border:1px solid #BFE6EE;border-radius:8px;padding:12px 14px;margin-bottom:14px;display:flex;flex-direction:column;gap:8px}
+.batch-bar-title{font-size:12.5px;font-weight:700;color:var(--ink);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+
+.doc-item{border:1px solid var(--line);border-radius:8px;padding:14px 16px;background:#FAFAFA;display:flex;flex-direction:column;gap:10px;margin-bottom:10px;transition:border-color .15s}
+.doc-item.activo{border-color:var(--blue);background:#FFFFFF;box-shadow:0 0 0 2px rgba(73,185,206,.18)}
+.doc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.doc-title{font-size:14.5px;font-weight:700;color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+.chip{background:var(--blue-box);color:var(--blue-deep);border:1px solid #BFE6EE;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:600}
+.chip.morado{background:var(--purple-box);color:#5A4B7D;border-color:#D5CCE6}
+
+/* Previsualización real de páginas PDF */
+.preview-toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 12px;background:#F7F7F7;border:1px solid var(--line);border-radius:8px;margin-bottom:12px}
+.preview-stage{background:#E5E7EB;border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:16px;height:78vh;min-height:540px;overflow:auto}
+.preview-stage.single-page{justify-content:center}
+.preview-page-wrap{background:#FFFFFF;box-shadow:0 4px 14px rgba(0,0,0,.14);border-radius:3px;overflow:hidden;position:relative;flex:none}
+.preview-page-wrap canvas{display:block}
+.preview-page-tag{position:absolute;top:8px;right:8px;background:rgba(51,51,51,.78);color:#FFFFFF;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;pointer-events:none}
+
+.oculto{display:none!important}
+footer{border-top:1px solid var(--line);background:#FFFFFF;padding:12px 20px;font-size:12px;color:var(--small);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#FFFFFF;padding:8px 16px;border-radius:6px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+</style>
+</head>
+<body>
+
+<header>
+  <svg class="logo" viewBox="0 0 113 23" role="img" aria-label="iLERNA">
+    <path fill="#010202" d="M7.45569 0H11.5032V19.0851H21.1728V22.7469H7.45569V0Z"/>
+    <path fill="#010202" d="M23.7545 0H38.8238V3.66183H27.802V9.25214H38.243V12.914H27.802V19.0851H39.4001V22.7469H23.7545V0Z"/>
+    <path fill="#010202" d="M42.0952 0H49.9996C51.0932 0 52.1459 0.0998269 53.1623 0.304018C54.1787 0.50821 55.0863 0.857604 55.8758 1.34766C56.6699 1.84226 57.3006 2.50475 57.7725 3.33966C58.2444 4.17458 58.4804 5.23637 58.4804 6.52051C58.4804 8.17219 58.0266 9.55162 57.1146 10.6633C56.2025 11.775 54.9048 12.4511 53.2122 12.6871L59.2518 22.7424H54.3693L49.1012 13.1045H46.1472V22.7424H42.0997V0H42.0952ZM49.2918 9.63783C49.868 9.63783 50.4489 9.61061 51.0251 9.55616C51.6014 9.50171 52.1323 9.37465 52.6178 9.17046C53.0988 8.96627 53.489 8.65771 53.7885 8.24026C54.088 7.8228 54.2377 7.23745 54.2377 6.48875C54.2377 5.82626 54.0971 5.29083 53.8203 4.88244C53.5435 4.47406 53.1759 4.17004 52.7267 3.96585C52.2775 3.76166 51.7784 3.63007 51.2339 3.56201C50.6893 3.49848 50.1584 3.46672 49.6412 3.46672H46.1381V9.63783H49.2872H49.2918Z"/>
+    <path fill="#010202" d="M61.8655 0H67.2289L78.2507 16.9025H78.3142V0H82.3618V22.7469H77.2207L65.9765 5.2999H65.913V22.7469H61.8655V0Z"/>
+    <path fill="#010202" d="M94.2457 0H97.7487L107.55 22.7469H102.922L100.802 17.5423H90.9378L88.8823 22.7469H84.3537L94.2457 0ZM99.3868 14.0711L95.8838 4.81892L92.3172 14.0711H99.3868Z"/>
+    <path fill="#010202" d="M4.04753 5.44971H0V22.747H4.04753V5.44971Z"/>
+    <path fill="#00AEC7" d="M4.04753 0H0V4.04299H4.04753V0Z"/>
+    <path fill="#00AEC7" d="M113 18.7041H108.957V22.7471H113V18.7041Z"/>
+  </svg>
+  <div class="tit">
+    <b>Adaptador de Exámenes · Lotes y Accesibilidad +</b>
+    <span>Amplía exámenes PDF a 20pt sin viudas ni huérfanas · Exporta a PDF, Word y lotes ZIP</span>
+  </div>
+  <span id="pyStatusBadge" class="badge-estado cargando">
+    <span class="dot"></span>
+    Cargando motor Python (Pyodide)…
+  </span>
+</header>
+
+<div class="app">
+  <!-- Barra lateral: configuración tipográfica y Accesibilidad + -->
+  <aside>
+    <section class="card">
+      <h2><span class="n">1</span>Formato y Accesibilidad</h2>
+
+      <div class="campo">
+        <span class="campo-label">Modo de tipografía</span>
+        <label class="check-box acceso">
+          <input type="checkbox" id="chkAccesibilidadPlus">
+          <span>
+            <b>Modo Accesibilidad +</b>
+            <small>Usa <b>Atkinson Hyperlegible</b> (Braille Institute of America) para baja visión, con mayor diferenciación de caracteres (I/l/1, O/0), interlineado 1,6 y mayor aireado entre letras y preguntas.</small>
+          </span>
+        </label>
+      </div>
+
+      <div class="campo">
+        <span class="campo-label">Énfasis en negrita</span>
+        <label class="check-box">
+          <input type="checkbox" id="chkBoldEnunciado">
+          <span>
+            <b>Negrita en enunciados</b>
+            <small>Resalta el texto completo de cada pregunta.</small>
+          </span>
+        </label>
+        <label class="check-box">
+          <input type="checkbox" id="chkBoldOptionLetters">
+          <span>
+            <b>Negrita solo en a., b., c., d. / a), b), c), d)</b>
+            <small>Destaca únicamente la letra de cada opción manteniendo la respuesta en normal.</small>
+          </span>
+        </label>
+      </div>
+
+      <div class="campo">
+        <span class="campo-label">Imágenes y capturas de código</span>
+        <label class="check-box">
+          <input type="checkbox" id="chkZoomImagenes">
+          <span>
+            <b>Ampliar imágenes al espacio disponible</b>
+            <small>Recorta márgenes blancos sobrantes y amplía cada imagen/código al máximo que cabe en su página sin salirse ni separar las opciones.</small>
+          </span>
+        </label>
+      </div>
+
+      <div class="campo">
+        <span class="campo-label">Tamaño de fuente del cuerpo</span>
+        <div class="row">
+          <input id="fontSizeInput" type="number" min="20" max="36" value="20">
+          <span class="muted">pt (mínimo 20 pt)</span>
+        </div>
+      </div>
+
+      <div id="reapplyBox" class="campo oculto">
+        <button type="button" class="purple" id="btnReapply" style="width:100%;justify-content:center">
+          ↻ Aplicar cambios a los exámenes cargados
+        </button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">i</span>Reglas aplicadas siempre</h2>
+      <ul class="reglas">
+        <li><span class="chk">✓</span><span>Mínimo <b>20pt</b> en todo el texto salvo cabecera (8pt) y pie (9pt).</span></li>
+        <li><span class="chk">✓</span><span>Alineación a la izquierda (sin justificar), respetando textos e imágenes centrados.</span></li>
+        <li><span class="chk">✓</span><span><b>Sin viudas ni huérfanas:</b> cada pregunta, su código/imagen y sus opciones quedan en la misma página.</span></li>
+        <li><span class="chk">✓</span><span>Limpieza automática de <code>::</code> → <code>:</code> al final de enunciados.</span></li>
+        <li><span class="chk">✓</span><span>Conserva portada, página en blanco intencional, instrucciones, hojas borrador y paginación actualizada.</span></li>
+        <li><span class="chk">✓</span><span>100% en navegador con <b>Python WebAssembly (Pyodide)</b>, sin servidor externo.</span></li>
+      </ul>
+    </section>
+  </aside>
+
+  <!-- Zona principal -->
+  <main>
+    <section class="card">
+      <h2><span class="n">2</span>Cargar exámenes o carpeta por lotes</h2>
+      <div class="drop" id="dropZone">
+        <div class="ico">
+          <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/>
+          </svg>
+        </div>
+        <strong>Arrastra aquí uno o varios PDFs, o una carpeta entera</strong>
+        <p>Procesa exámenes sueltos o lotes completos manteniendo código, imágenes, portada, instrucciones y hojas borrador.</p>
+        <div class="row" style="justify-content:center;margin-top:4px">
+          <label class="btn primary">
+            Elegir archivos PDF
+            <input type="file" id="fileInput" accept="application/pdf" multiple hidden>
+          </label>
+          <label class="btn purple">
+            Elegir carpeta (lote)
+            <input type="file" id="folderInput" webkitdirectory directory multiple hidden>
+          </label>
+        </div>
+      </div>
+
+      <div id="processingAlert" class="progreso oculto" role="status">
+        <span class="spinner"></span>
+        <span id="processingText">Procesando examen…</span>
+      </div>
+    </section>
+
+    <section id="resultsSection" class="card oculto">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h2 style="margin:0"><span class="n">3</span>Documentos procesados (<span id="countProcessed">0</span>)</h2>
+        <button type="button" class="danger" onclick="clearResults()">Limpiar lista</button>
+      </div>
+
+      <!-- Barra de exportación por lotes (ZIP) -->
+      <div id="batchExportBar" class="batch-bar">
+        <div class="batch-bar-title">
+          <span>📦 Exportación por lotes (descarga todos los exámenes en un único .ZIP)</span>
+          <span class="muted" id="batchSummaryText"></span>
+        </div>
+        <div class="row">
+          <button type="button" class="primary" onclick="downloadBatchZip('pdf_adapted')">
+            ⬇ ZIP: Todos los PDF Adaptados
+          </button>
+          <button type="button" class="purple" onclick="downloadBatchZip('docx_adapted')">
+            ⬇ ZIP: Todos los Word Adaptados
+          </button>
+          <button type="button" onclick="downloadBatchZip('docx_original')">
+            ⬇ ZIP: Todos los Word Originales
+          </button>
+          <button type="button" class="ok" onclick="downloadBatchZip('all')">
+            ⬇ ZIP Completo (PDF + Word Adaptado + Original)
+          </button>
+        </div>
+      </div>
+
+      <div id="resultsList"></div>
+    </section>
+
+    <section id="previewSection" class="card oculto">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <div>
+          <h2 id="previewTitle" style="margin:0"><span class="n">4</span>Previsualización real del documento</h2>
+          <p id="previewSubtitle" class="muted" style="margin:4px 0 0"></p>
+        </div>
+        <div class="row">
+          <select id="previewDocSelect" aria-label="Elegir examen a previsualizar"></select>
+        </div>
+      </div>
+
+      <div class="preview-toolbar">
+        <div class="row">
+          <button type="button" id="btnPrevPage">◀ Anterior</button>
+          <span style="font-size:13px;font-weight:700;color:var(--ink)" id="pageIndicator">Página 1 / 1</span>
+          <button type="button" id="btnNextPage">Siguiente ▶</button>
+        </div>
+        <div class="row">
+          <label class="muted" style="display:flex;align-items:center;gap:6px;cursor:pointer">
+            <input type="checkbox" id="chkAllPagesPreview"> Mostrar todas las páginas seguidas
+          </label>
+          <button type="button" id="btnZoomOut" title="Reducir zoom">−</button>
+          <span class="muted" id="zoomLabel" style="min-width:44px;text-align:center;font-weight:700">100%</span>
+          <button type="button" id="btnZoomIn" title="Aumentar zoom">+</button>
+        </div>
+      </div>
+
+      <div id="previewStage" class="preview-stage"></div>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <span>iLERNA · Adaptador de Exámenes accesible (Arial 20pt / Atkinson Hyperlegible)</span>
+  <span>Python WebAssembly (Pyodide) · 100% cliente · Listo para GitHub Pages</span>
+</footer>
+
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>

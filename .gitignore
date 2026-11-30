@@ -1,0 +1,28 @@
+# Exámenes de ejemplo y archivos generados (nunca subir a Git)
+Ejemplos/
+Salida/
+
+# Cualquier documento PDF, Word o lote ZIP en cualquier carpeta
+*.pdf
+*.PDF
+*.doc
+*.DOC
+*.docx
+*.DOCX
+*.odt
+*.rtf
+*.zip
+*.ZIP
+
+# Python y entornos locales
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
