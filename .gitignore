@@ -1,6 +1,8 @@
-# Exámenes de ejemplo y archivos generados (nunca subir a Git)
+# Exámenes de ejemplo, tests locales y archivos generados (nunca subir a Git)
 Ejemplos/
 Salida/
+test/
+tests/
 
 # Cualquier documento PDF, Word o lote ZIP en cualquier carpeta
 *.pdf

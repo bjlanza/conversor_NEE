@@ -30,6 +30,39 @@ let previewState = {
 };
 
 // ---------------------------------------------------------------------------
+// SELECTOR DE MODO OSCURO / CLARO (con persistencia en localStorage)
+// ---------------------------------------------------------------------------
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+  document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+  const btn = document.getElementById("btnThemeToggle");
+  if (btn) {
+    btn.textContent = isDark ? "☀️ Modo claro" : "🌙 Modo oscuro";
+  }
+  try {
+    localStorage.setItem("ilerna_nee_theme", isDark ? "dark" : "light");
+  } catch (_) {}
+}
+
+(function initTheme() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem("ilerna_nee_theme");
+  } catch (_) {}
+  if (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+    saved = "dark";
+  }
+  applyTheme(saved === "dark" ? "dark" : "light");
+  const btn = document.getElementById("btnThemeToggle");
+  if (btn) {
+    btn.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme");
+      applyTheme(current === "dark" ? "light" : "dark");
+    });
+  }
+})();
+
+// ---------------------------------------------------------------------------
 // UTILIDADES DE INTERFAZ Y OPCIONES
 // ---------------------------------------------------------------------------
 function getCurrentOptions() {
